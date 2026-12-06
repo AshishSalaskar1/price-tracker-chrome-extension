@@ -43,7 +43,7 @@ $('test').onclick = async () => {
   await $('save').onclick();
   $('status').textContent = 'Testing…';
   const res = await chrome.runtime.sendMessage({ type: 'test-llm' });
-  $('status').textContent = res.ok ? 'Connection OK ✓' : 'Failed: ' + res.error;
+  $('status').textContent = res.ok ? 'Connection OK' : 'Failed: ' + res.error;
 };
 
 chrome.storage.local.get('settings').then(({ settings: s }) => {

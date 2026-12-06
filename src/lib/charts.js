@@ -7,11 +7,9 @@
     return e;
   };
   const fmt = (n) => (n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN'));
-  let uid = 0;
 
   // Animated area/line chart with hover tooltip. points: [{t, price}]
   function lineChart(points, { width = 300, height = 90, pad = 8, detailed = false } = {}) {
-    const id = 'g' + ++uid;
     const wrap = document.createElement('div');
     wrap.className = 'chart';
     if (!points.length) { wrap.textContent = 'No data'; return wrap; }
@@ -32,12 +30,6 @@
     const falling = prices.at(-1) <= prices[0];
 
     const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'chart-svg ' + (falling ? 'down' : 'up'), preserveAspectRatio: 'none' });
-    const defs = svg('defs', {},
-      svg('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
-        svg('stop', { offset: '0%', 'stop-color': 'currentColor', 'stop-opacity': 0.35 }),
-        svg('stop', { offset: '100%', 'stop-color': 'currentColor', 'stop-opacity': 0 })));
-    root.append(defs);
-
     if (detailed) {
       for (let i = 0; i <= 3; i++) {
         const v = min + (span * i) / 3, yy = y(v);
@@ -47,7 +39,7 @@
         root.append(lbl);
       }
     }
-    root.append(svg('path', { d: area, fill: `url(#${id})`, class: 'area' }));
+    root.append(svg('path', { d: area, class: 'area' }));
     const line = svg('path', { d, class: 'line', fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' });
     root.append(line);
     root.append(svg('line', { x1: padL, x2: width - pad, y1: y(Math.min(...prices)), y2: y(Math.min(...prices)), class: 'lowline' }));
@@ -146,23 +138,24 @@
       row.style.animationDelay = k * 50 + 'ms';
       const av = document.createElement('span');
       av.className = 'av';
-      av.textContent = (it.label.replace(/^www\./, '')[0] || '?').toUpperCase();
+      av.textContent = String(k + 1);
       const name = document.createElement(it.href ? 'a' : 'span');
       name.className = 'ladder-name';
       name.textContent = it.label.replace(/^www\./, '');
       if (it.href) Object.assign(name, { href: it.href, target: '_blank' });
       const tags = document.createElement('span');
       tags.className = 'ladder-tags';
-      if (it.price === min) tags.innerHTML += '<span class="badge good">★ Lowest</span>';
-      if (it.current) tags.innerHTML += '<span class="badge">Saved from</span>';
+      if (it.price === min) tags.innerHTML += '<span class="badge good">Lowest</span>';
+      if (it.current) tags.innerHTML += '<span class="badge">Saved at</span>';
       else if (cur && it.price !== cur.price) {
         const diff = it.price - cur.price;
-        tags.innerHTML += `<span class="badge ${diff < 0 ? 'good' : 'bad'}">${diff < 0 ? '▼' : '▲'} ${fmt(Math.abs(diff))}</span>`;
+        tags.innerHTML += `<span class="badge ${diff < 0 ? 'good' : 'bad'}">${diff < 0 ? '−' : '+'}${fmt(Math.abs(diff))}</span>`;
       }
       const val = document.createElement('span');
       val.className = 'ladder-val';
       val.textContent = fmt(it.price);
-      row.append(av, name, tags, val);
+      const stars = window.InsightsUI?.rating(it);
+      row.append(av, name, ...(stars ? [stars] : []), tags, val);
       list.append(row);
     });
     box.append(list);
@@ -181,12 +174,14 @@
   }
 
   const PATHS = {
-    dashboard: '<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
-    settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    dashboard: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+    settings: '<path d="M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/>',
     chevron: '<path d="M6 9l6 6 6-6"/>',
+    trash: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.940 1.940 0 0 0 3.400 0"/>',
     bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
     scale: '<path d="M12 4v16M7 20h10M5 8h14M5 8l-3 7a3.500 3.500 0 0 0 6 0zM19 8l-3 7a3.500 3.500 0 0 0 6 0z"/>',

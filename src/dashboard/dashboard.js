@@ -16,44 +16,57 @@ const stats = (p) => {
   return { prices, cur, first, best, high: prices.length ? Math.max(...prices) : null, change: cur != null && first ? cur - first : 0, cheapestElsewhere };
 };
 
-function renderStats(items) {
-  const s = items.map(stats);
-  const drops = s.filter((x) => x.change < 0).length;
-  const saved = s.reduce((a, x) => a + Math.max(0, -x.change), 0);
-  const potential = s.reduce((a, x) => a + (x.cheapestElsewhere != null && x.cur != null ? Math.max(0, x.cur - x.cheapestElsewhere) : 0), 0);
-  const tiles = [
-    ['Products tracked', items.length, (n) => n, ''],
-    ['Price drops', drops, (n) => n, 'good'],
-    ['Saved since tracking', saved, fmt, 'good'],
-    ['Potential savings elsewhere', potential, fmt, 'good'],
-  ];
-  $('stats').innerHTML = '';
-  tiles.forEach(([label, val, f, cls], i) => {
-    const num = el('div', { className: 'num ' + cls, textContent: f(0) });
-    $('stats').append(el('div', { className: 'stat', style: `animation-delay:${i * 70}ms` }, el('div', { className: 'lbl', textContent: label }), num));
-    countUp(num, val, f);
-  });
+function impulseBadge(im) {
+  const left = Math.ceil((im.until - Date.now()) / 86400000);
+  const [text, cls] = im.status === 'needed' ? ['Decided: needed', 'badge good'] : im.status === 'skipped' ? ['Skipped ✓', 'badge good'] : left > 0 ? [`🛍️ Impulse · ${left}d left`, 'badge imp'] : ['🛍️ Decide now', 'badge imp due'];
+  return el('span', { className: cls, textContent: text });
 }
+
+let tab = 'all';
 
 function card(p, i, rerender) {
   const st = stats(p);
   const pc = el('div', { className: 'pcard', style: `animation-delay:${Math.min(i, 10) * 60}ms` });
 
   const trend = st.change === 0
-    ? el('span', { className: 'badge', textContent: '– no change' })
-    : el('span', { className: 'badge ' + (st.change < 0 ? 'good' : 'bad'), textContent: `${st.change < 0 ? '▼' : '▲'} ${fmt(Math.abs(st.change))} (${Math.abs((st.change / st.first) * 100).toFixed(1)}%)` });
+    ? el('span', { className: 'badge', textContent: 'No change' })
+    : el('span', { className: 'badge ' + (st.change < 0 ? 'good' : 'bad'), textContent: `${st.change < 0 ? '−' : '+'}${fmt(Math.abs(st.change))} (${Math.abs((st.change / st.first) * 100).toFixed(1)}%)` });
   const isLow = st.cur != null && st.cur === st.best && st.prices.length > 1;
 
   const toggle = el('div', { className: 'toggle' });
   toggle.innerHTML = icon('chevron', 18);
+  const quick = el('button', { className: 'quick', title: 'Fetch latest price', ariaLabel: 'Fetch latest price' });
+  quick.innerHTML = icon('refresh', 15);
+  const doRefresh = async () => {
+    quick.classList.add('spin');
+    quick.disabled = true;
+    const r = await chrome.runtime.sendMessage({ type: 'refresh', id: p.id });
+    if (!r.ok) alert('Could not fetch price: ' + r.error);
+    openIds.add(p.id);
+    rerender();
+  };
+  quick.onclick = (e) => { e.stopPropagation(); doRefresh(); };
+  const remove = async () => {
+    const { products: all = {} } = await chrome.storage.local.get('products');
+    delete all[p.id];
+    await chrome.storage.local.set({ products: all });
+    pc.style.transition = 'opacity .25s, transform .25s';
+    pc.style.opacity = 0;
+    pc.style.transform = 'scale(.95)';
+    setTimeout(rerender, 250);
+  };
+  const trash = el('button', { className: 'quick del', title: 'Delete', ariaLabel: 'Delete' });
+  trash.innerHTML = icon('trash', 15);
+  trash.onclick = (e) => { e.stopPropagation(); if (confirm('Delete this tracked product?')) remove(); };
   const head = el('div', { className: 'head' },
     p.image ? el('img', { src: p.image }) : '',
     el('div', { className: 'grow' },
       el('div', { className: 'title', textContent: p.title }),
-      el('div', { className: 'now' }, el('div', { className: 'price', textContent: fmt(st.cur) }), trend, isLow ? el('span', { className: 'badge good', textContent: '★ All-time low' }) : ''),
+      el('div', { className: 'now' }, el('div', { className: 'price', textContent: fmt(st.cur) }), trend, isLow ? el('span', { className: 'badge good', textContent: 'All-time low' }) : '',
+      p.impulse ? impulseBadge(p.impulse) : '', InsightsUI.rating(p) || ''),
     ),
     st.prices.length > 1 ? el('div', { className: 'mini' }, lineChart(p.history, { width: 90, height: 34, pad: 3 })) : '',
-    toggle);
+    quick, trash, toggle);
   pc.append(head);
 
   const bodyPad = el('div', { className: 'body-pad' });
@@ -63,43 +76,33 @@ function card(p, i, rerender) {
   const build = () => {
     built = true;
     bodyPad.append(el('div', { className: 'chips' },
-      el('a', { className: 'chip', href: p.url, target: '_blank', innerHTML: icon('external', 11) + ' ' + p.site }),
+      el('a', { className: 'chip', href: p.url, target: '_blank', textContent: p.site }),
       el('span', { className: 'chip', textContent: 'Saved ' + new Date(p.savedAt).toLocaleDateString() }),
       el('span', { className: 'chip' }, 'Lowest ', el('b', { textContent: fmt(st.best) })),
       el('span', { className: 'chip' }, 'Highest ', el('b', { textContent: fmt(st.high) })),
       el('span', { className: 'chip' }, el('b', { textContent: st.prices.length }), ' checks')));
 
+    const ins = InsightsUI.insights({ id: p.id, price: st.cur, mrp: p.mrp, history: p.history, comparisons: p.comparisons, summary: p.summary });
+    if (ins) bodyPad.append(ins);
+
     if (st.prices.length) {
-      bodyPad.append(el('div', {}, el('div', { className: 'section-t', textContent: 'Price history' }), lineChart(p.history, { width: 420, height: 130, detailed: true })));
+      bodyPad.append(el('div', { className: 'box' }, el('div', { className: 'section-t', textContent: 'Price history' }), lineChart(p.history, { width: 420, height: 130, detailed: true })));
     }
 
     const bars = [];
-    if (st.cur != null) bars.push({ label: p.site.replace(/^www\./, ''), price: st.cur, current: true });
-    (p.comparisons || []).forEach((c) => c.price != null && bars.push({ label: c.site, price: c.price, href: c.url }));
+    if (st.cur != null) bars.push({ label: p.site.replace(/^www\./, ''), price: st.cur, current: true, rating: p.rating, ratingCount: p.ratingCount });
+    (p.comparisons || []).forEach((c) => c.price != null && bars.push({ label: c.site, price: c.price, href: c.url, rating: c.rating, ratingCount: c.ratingCount }));
     if (bars.length > 1) {
       bars.sort((a, b) => a.price - b.price);
-      bodyPad.append(el('div', {}, el('div', { className: 'section-t', textContent: 'Store comparison' }), priceLadder(bars)));
+      bodyPad.append(el('div', { className: 'box flush' }, el('div', { className: 'section-t', textContent: 'Store comparison' }), priceLadder(bars)));
     }
 
-    const refresh = el('button', { innerHTML: icon('refresh', 14) + 'Refresh' });
-    refresh.onclick = async () => {
-      refresh.innerHTML = '<span class="spinner"></span>Checking';
-      refresh.disabled = true;
-      const r = await chrome.runtime.sendMessage({ type: 'refresh', id: p.id });
-      if (!r.ok) alert('Could not fetch price: ' + r.error);
-      openIds.add(p.id);
-      rerender();
-    };
-    const del = el('button', { innerHTML: icon('trash', 14) + 'Delete', className: 'danger' });
-    del.onclick = async () => {
-      const { products: all = {} } = await chrome.storage.local.get('products');
-      delete all[p.id];
-      await chrome.storage.local.set({ products: all });
-      pc.style.transition = 'opacity .25s, transform .25s';
-      pc.style.opacity = 0;
-      pc.style.transform = 'scale(.95)';
-      setTimeout(rerender, 250);
-    };
+    bodyPad.append(InsightsUI.alertsChat({ ensureId: async () => p.id, alerts: p.alerts || [] }));
+
+    const refresh = el('button', { textContent: 'Fetch latest price' });
+    refresh.onclick = () => { refresh.innerHTML = '<span class="spinner"></span>Fetching'; refresh.disabled = true; doRefresh(); };
+    const del = el('button', { textContent: 'Delete', className: 'danger' });
+    del.onclick = remove;
     bodyPad.append(el('div', { className: 'actions' }, refresh, del));
   };
 
@@ -125,31 +128,42 @@ const sorters = {
 async function render() {
   const { products = {} } = await chrome.storage.local.get('products');
   const all = Object.values(products);
-  renderStats(all);
   const q = $('q').value.trim().toLowerCase();
-  const items = all.filter((p) => !q || (p.title + p.site).toLowerCase().includes(q)).sort(sorters[$('sort').value]);
+  const impulses = all.filter((p) => p.impulse);
+  $('imp-count').textContent = impulses.length ? `(${impulses.length})` : '';
+  const pool = tab === 'impulse' ? impulses : all;
+  const items = pool.filter((p) => !q || (p.title + p.site).toLowerCase().includes(q)).sort(sorters[$('sort').value]);
   const list = $('list');
   list.innerHTML = '';
   if (!items.length) {
     list.style.display = 'block';
-    list.append(el('div', { className: 'empty' }, el('div', { className: 'big', textContent: all.length ? '🔍' : '🛒' }), el('p', { textContent: all.length ? 'No matches.' : 'Nothing saved yet. Open a product page and hit Save.' })));
+    list.append(el('div', { className: 'empty' }, el('p', { textContent: pool.length ? 'No matches.' : tab === 'impulse' ? 'No impulse buys yet. Use "Impulse buy" in the side panel on a product page.' : 'Nothing saved yet. Open a product page and hit Save.' })));
     return;
   }
   list.style.display = '';
   items.forEach((p, i) => list.append(card(p, i, render)));
 }
 
-$('refresh-all').innerHTML = icon('refresh', 14) + 'Refresh all';
+$('refresh-all').innerHTML = icon('refresh', 15) + 'Fetch latest prices';
+document.querySelectorAll('.tab').forEach((b) => {
+  b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+    render();
+  };
+});
 $('q').oninput = render;
 $('sort').onchange = render;
 $('refresh-all').onclick = async () => {
   const b = $('refresh-all');
   b.disabled = true;
-  b.innerHTML = '<span class="spinner"></span>Refreshing';
+  b.innerHTML = icon('refresh', 15) + 'Fetching…';
+  b.classList.add('spin');
   const { products = {} } = await chrome.storage.local.get('products');
   await Promise.all(Object.keys(products).map((id) => chrome.runtime.sendMessage({ type: 'refresh', id }).catch(() => {})));
   b.disabled = false;
-  b.innerHTML = icon('refresh', 14) + 'Refresh all';
+  b.classList.remove('spin');
+  b.innerHTML = icon('refresh', 15) + 'Fetch latest prices';
   render();
 };
 render();

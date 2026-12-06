@@ -5,7 +5,10 @@
     <div class="brand"><img class="logo-img" src="../icons/icon48.png" width="30" height="30" alt=""><h1>Price Tracker</h1></div>
     <button id="refresh-all"></button>
   </div>
-  <div class="stats" id="stats"></div>
+  <div class="tabs">
+    <button class="tab on" data-tab="all">All</button>
+    <button class="tab" data-tab="impulse">🛍️ Impulse buys <span id="imp-count"></span></button>
+  </div>
   <div class="toolbar">
     <input id="q" placeholder="Search saved products…">
     <select id="sort">
@@ -17,5 +20,7 @@
   </div>
   <div id="list" class="grid-list"></div>
   <script src="../lib/charts.js"></script>
+  <script src="../lib/insights.js"></script>
+  <script src="../lib/insights-ui.js"></script>
   <script src="dashboard.js"></script>
 </body></html>

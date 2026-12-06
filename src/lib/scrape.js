@@ -27,7 +27,11 @@ function scrapeAmazonDoc(doc) {
     );
     if (!title || !price) return;
     seen.add(asin);
-    out.push({ title: title.slice(0, 220), url: `https://www.amazon.in/dp/${asin}`, price });
+    const rating = parseFloat(el.querySelector('[class*="a-icon-star"] .a-icon-alt, .a-icon-star-small .a-icon-alt')?.textContent) || null;
+    const countTxt = el.querySelector('a[href*="#customerReviews"] span, [data-csa-c-func-deps="aui-da-a-popover"] + span, span.s-underline-text')?.textContent || '';
+    const cm = countTxt.replace(/[,()\s]/g, '').match(/^(\d+(?:\.\d+)?)([kKmM])?$/);
+    const ratingCount = cm ? Math.round(parseFloat(cm[1]) * ({ k: 1e3, m: 1e6 }[(cm[2] || '').toLowerCase()] || 1)) : null;
+    out.push({ title: title.slice(0, 220), url: `https://www.amazon.in/dp/${asin}`, price, ...(rating ? { rating, ratingCount } : {}) });
   });
   return out;
 }

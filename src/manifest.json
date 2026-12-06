@@ -10,7 +10,8 @@
     "scripting",
     "offscreen",
     "sidePanel",
-    "tabs"
+    "tabs",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -18,6 +19,26 @@
   "background": {
     "service_worker": "background/background.js"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.amazon.in/*",
+        "*://*.amazon.com/*",
+        "*://*.flipkart.com/*",
+        "*://*.croma.com/*",
+        "*://*.reliancedigital.in/*",
+        "*://*.vijaysales.com/*",
+        "*://*.jiomart.com/*",
+        "*://*.poorvika.com/*",
+        "*://*.tatacliq.com/*",
+        "*://*.myntra.com/*",
+        "*://*.ajio.com/*",
+        "*://*.snapdeal.com/*"
+      ],
+      "js": ["lib/extract.js", "content/impulse.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

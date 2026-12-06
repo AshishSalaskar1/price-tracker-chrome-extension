@@ -6,3 +6,37 @@ key.pem
 .env
 .DS_Store
 *.log
+
+# agent / tooling files
+.github/
+.impeccable/
+.copilot/
+.claude/
+.agents/
+.cursor/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+PRODUCT.md
+DESIGN.md
+
+# planning / project notes
+/plans/
+/plan.md
+/PLAN.md
+*.plan.md
+/bugs.md
+/requirements.md
+
+# showcase / Remotion projects
+/showcase/
+/remotion/
+remotion.config.*
+
+# demo recordings / rendered videos
+/demo_video/
+/recordings/
+*.mp4
+*.webm
+*.mov
+*.mkv

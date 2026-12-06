@@ -1,4 +1,4 @@
-importScripts('../lib/providers.js', '../lib/sites.js');
+importScripts('../lib/providers.js', '../lib/sites.js', '../lib/insights.js');
 
 const norm = (s) =>
   String(s || '')
@@ -206,7 +206,21 @@ async function plan(product) {
   return { query: spec.query, spec, usedAI: !!llm, sites };
 }
 
-async function compareSite(siteId, spec, product) {
+// Adds rating info to a matched listing by reading its product page (search results rarely include it).
+async function withRating(r) {
+  if (r.error || !r.url || r.rating) return r;
+  try {
+    const res = await fetchLimit(() => fetch(r.url, { credentials: 'include', signal: AbortSignal.timeout(10000) }));
+    if (!res.ok) return r;
+    const { product } = await callOffscreen({ type: 'parse-product', html: await res.text(), url: r.url });
+    if (product.rating) return { ...r, rating: product.rating, ratingCount: product.ratingCount };
+  } catch {}
+  return r;
+}
+
+const compareSite = async (siteId, spec, product) => withRating(await compareSiteListing(siteId, spec, product));
+
+async function compareSiteListing(siteId, spec, product) {
   const site = SITES.find((s) => s.id === siteId);
   const llm = await getLLM();
   const effectiveSpec = spec || fallbackSpec(product);
@@ -278,6 +292,8 @@ Reply as JSON: {"matches":[{"index":number,"match":"exact"|"variant"|"none"}]}`,
         title: pick.title,
         url: pick.url,
         price: pick.price,
+        rating: pick.rating,
+        ratingCount: pick.ratingCount,
         via: 'ai',
         note: variant ? 'Closest color variant' : '',
       };
@@ -290,7 +306,7 @@ Reply as JSON: {"matches":[{"index":number,"match":"exact"|"variant"|"none"}]}`,
   if (!best || best.score < 0.58) {
     return { ...base, error: `No confident match (${scraped.results.length} checked)`, via: 'fuzzy' };
   }
-  return { ...base, title: best.title, url: best.url, price: best.price, via: 'fuzzy' };
+  return { ...base, title: best.title, url: best.url, price: best.price, rating: best.rating, ratingCount: best.ratingCount, via: 'fuzzy' };
 }
 
 async function refreshAll() {
@@ -308,24 +324,207 @@ async function refreshOne(id) {
   if (product.price == null) throw new Error('Price not found');
   const fresh = (await chrome.storage.local.get('products')).products;
   if (!fresh[id]) return;
-  fresh[id].history.push({ t: Date.now(), price: product.price });
+  const now = Date.now();
+  const cur = fresh[id];
+  cur.history.push({ t: now, price: product.price });
+  if (product.mrp) cur.mrp = product.mrp;
+  else delete cur.mrp;
+  if (product.rating != null) Object.assign(cur, { rating: product.rating, ratingCount: product.ratingCount });
   await chrome.storage.local.set({ products: fresh });
+  await runAlerts(id);
   return product.price;
+}
+
+// Evaluates active alerts for one product and raises a notification for each that fires.
+async function runAlerts(id) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (!p?.alerts?.some((a) => a.status === 'active')) return;
+  const now = Date.now();
+  const fired = [];
+  for (const a of p.alerts) {
+    const res = Insights.checkAlert(a, p.history, now);
+    if (!res) continue;
+    a.status = res;
+    if (res === 'fired') {
+      a.firedAt = now;
+      fired.push(a);
+    }
+  }
+  await chrome.storage.local.set({ products });
+  const cur = p.history.at(-1)?.price;
+  for (const a of fired) {
+    chrome.notifications.create(`alert-${id}-${a.id}`, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+      title: 'Price alert: ' + p.title.slice(0, 70),
+      message: `Now ${Insights.inr(cur)}. ${Insights.describeAlert(a)}.`,
+      priority: 2,
+    });
+  }
+}
+
+const DAY_MS = 86400000;
+
+async function setImpulse(id, days) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (!p) throw new Error('Save the product first');
+  days = Math.min(365, Math.max(1, Math.round(Number(days)) || 7));
+  const now = Date.now();
+  p.impulse = { startedAt: now, days, until: now + days * DAY_MS, status: 'active', price: p.history.at(-1)?.price ?? null };
+  await chrome.storage.local.set({ products });
+  chrome.alarms.create('impulse|' + id, { when: p.impulse.until });
+  return p.impulse;
+}
+
+// status: 'cleared' removes the mark; 'needed' / 'skipped' record the decision and stop the reminders.
+async function resolveImpulse(id, status) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (!p?.impulse) return;
+  if (status === 'cleared') delete p.impulse;
+  else p.impulse.status = status;
+  await chrome.storage.local.set({ products });
+  chrome.alarms.clear('impulse|' + id);
+}
+
+async function impulseDue(id) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (p?.impulse?.status !== 'active') return;
+  chrome.notifications.create('impulse|' + id, {
+    type: 'basic',
+    iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+    title: 'Cooling-off over: do you still want it?',
+    message: `${p.title.slice(0, 90)} was an impulse buy ${p.impulse.days} days ago.`,
+    priority: 2,
+  });
+}
+
+// Finds an active impulse product matching the page: exact URL (saved page or a compared store listing), else a very close title.
+async function impulseCheck({ url, title, price }) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const key = (u) => {
+    try {
+      const x = new URL(u);
+      const pid = x.searchParams.get('pid'); // Flipkart distinguishes variants by ?pid=
+      return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') + (pid ? '?pid=' + pid : '');
+    } catch { return ''; }
+  };
+  const k = key(url);
+  for (const p of Object.values(products)) {
+    if (p.impulse?.status !== 'active') continue;
+    const comps = p.comparisons || [];
+    const urls = [p.id, p.url, ...comps.map((c) => c.url)].filter(Boolean).map(key);
+    // Titles differ per store, so also compare against saved listings from other stores (they were already matched to this product).
+    const hit = urls.includes(k) || (title && (
+      scoreCandidate(p.title, title, p.price, price) >= 0.75 ||
+      comps.some((c) => c.title && scoreCandidate(c.title, title, c.price, price) >= 0.75)
+    ));
+    if (hit) return { id: p.id, title: p.title, image: p.image, ...p.impulse };
+  }
+  return null;
+}
+
+async function addAlert(id, text) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (!p) throw new Error('Save the product first');
+  const price = p.history.at(-1)?.price;
+  const now = Date.now();
+  let parsed = null;
+  const llm = await getLLM();
+  if (llm) {
+    try {
+      const r = await llm(
+        `Parse a shopper's price-alert request into a rule. Reply as JSON:
+{"condition": {"type": "below"|"drop_pct"|"all_time_low", "value": number}, "afterDays": number, "forDays": number|null}
+- "below": notify when price <= value, value in rupees (20k = 20000, 1.5 lakh = 150000).
+- "drop_pct": notify when price falls by value percent from the current price.
+- "all_time_low": notify at a new lowest price (omit value).
+- "afterDays": do not notify before this many days from now ("remind me in 3 days" = 3, otherwise 0).
+- "forDays": stop watching after this many days from the first notify date ("for the next 2 weeks" = 14), else null.
+If the request is not a price alert, reply {"condition": null}.`,
+        JSON.stringify({ request: text, currentPrice: price })
+      );
+      parsed = r;
+    } catch {}
+  }
+  if (!parsed?.condition) parsed = Insights.parseAlertLocal(text, now);
+  const alert = Insights.buildAlert(text, parsed, price, now);
+  if (!alert) throw new Error('I couldn\'t find a price rule. Try "alert me if it goes under 20k" or "tell me when it drops 10%".');
+  (p.alerts ||= []).push(alert);
+  await chrome.storage.local.set({ products });
+  return { alert, description: Insights.describeAlert(alert), usedAI: !!llm };
+}
+
+async function removeAlert(id, alertId) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  if (!p?.alerts) return;
+  p.alerts = p.alerts.filter((a) => a.id !== alertId);
+  await chrome.storage.local.set({ products });
+}
+
+// LLM-written history summary, cached on the product until its history changes.
+async function summarize(id) {
+  const { products = {} } = await chrome.storage.local.get('products');
+  const p = products[id];
+  const facts = p && Insights.historyFacts(p.history, p.comparisons);
+  if (!facts || facts.checks < 2) return { text: null };
+  const key = `${p.history.length}:${facts.current}`;
+  if (p.summary?.key === key) return { text: p.summary.text, ai: p.summary.ai };
+  const llm = await getLLM();
+  if (!llm) return { text: null };
+  const r = await llm(
+    `You are a concise shopping assistant. Summarise this product's price history in at most 2 short sentences (max 40 words) for a buyer in India: where the price stands vs its range, the recent trend, and whether to buy now or wait. Use only the given numbers (rupees), never invent sales or dates. Reply as JSON {"summary": string}.`,
+    JSON.stringify({ title: p.title, mrp: p.mrp ?? null, ...facts })
+  );
+  const text = String(r.summary || '').trim();
+  if (!text) return { text: null };
+  const fresh = (await chrome.storage.local.get('products')).products;
+  if (fresh[id]) {
+    fresh[id].summary = { key, text, ai: true };
+    await chrome.storage.local.set({ products: fresh });
+  }
+  return { text, ai: true };
 }
 
 chrome.runtime.onInstalled.addListener(() => chrome.alarms.create('track', { periodInMinutes: 360 }));
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-chrome.alarms.onAlarm.addListener((a) => a.name === 'track' && refreshAll());
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === 'track') refreshAll();
+  else if (a.name.startsWith('impulse|')) impulseDue(a.name.slice(8));
+});
+chrome.notifications.onClicked.addListener(async (nid) => {
+  if (!nid.startsWith('impulse|')) return;
+  const { products = {} } = await chrome.storage.local.get('products');
+  const url = products[nid.slice(8)]?.url;
+  if (url) chrome.tabs.create({ url });
+});
 
 chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
   if (msg.target) return;
   (async () => {
     if (msg.type === 'plan') return plan(msg.product);
     if (msg.type === 'compare-site') return compareSite(msg.siteId, msg.spec, msg.product);
+    if (msg.type === 'set-impulse') return setImpulse(msg.id, msg.days);
+    if (msg.type === 'resolve-impulse') return resolveImpulse(msg.id, msg.status);
+    if (msg.type === 'impulse-check') return impulseCheck(msg);
+    if (msg.type === 'add-alert') return addAlert(msg.id, msg.text);
+    if (msg.type === 'remove-alert') return removeAlert(msg.id, msg.alertId);
+    if (msg.type === 'summarize') return summarize(msg.id);
     if (msg.type === 'refresh') return { price: await refreshOne(msg.id) };
     if (msg.type === 'test-llm') {
       const llm = await getLLM();
-      if (!llm) throw new Error('Provider not fully configured');
+      if (!llm) {
+        const { settings } = await chrome.storage.local.get('settings');
+        const p = PROVIDERS[settings?.provider];
+        if (!p) throw new Error('No provider selected');
+        const missing = p.fields.filter((f) => f.key !== 'apiVersion' && !settings[settings.provider]?.[f.key]).map((f) => f.label);
+        throw new Error('Provider not fully configured. Missing: ' + missing.join(', '));
+      }
       return llm('Reply as JSON {"ok": true}', 'ping');
     }
   })()
