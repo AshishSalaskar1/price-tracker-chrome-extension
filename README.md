@@ -1,16 +1,59 @@
-# Price Tracker – Chrome Extension
+<div align="center">
+  <img src="src/icons/icon128.png" width="72" height="72" alt="Local Price Compare Icon" />
+  <h1>Local Price Compare – Chrome Extension</h1>
+  <p><strong>Compare 10 Indian stores in one click, verify MRP discounts, set plain-English price alerts, and block impulse buys — 100% locally in your browser.</strong></p>
 
-A local-first Chrome extension that compares a product's price across Indian shopping sites and lets you save products to track their price over time. Everything stays in your browser.
+  <p>
+    <a href="https://www.youtube.com/watch?v=qFu4Zt9FafM">
+      <img src="https://img.shields.io/badge/%E2%96%B6%20Watch%20Demo%20Video-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Demo on YouTube" />
+    </a>
+    <img src="https://img.shields.io/badge/Manifest-V3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Manifest V3" />
+    <img src="https://img.shields.io/badge/Privacy-100%25%20Local-22c55e?style=for-the-badge" alt="100% Local Privacy" />
+  </p>
+</div>
 
-## Features
+---
 
-- **Compare prices** – on a product page (Amazon, Flipkart, etc.), search the same product on Amazon.in, Flipkart, Croma, Reliance Digital, Vijay Sales, JioMart, Poorvika, Tata CLiQ, Myntra, Ajio and Snapdeal. Results appear in a compact grid with a best-price badge and a savings summary.
-- **Save & track** – save a product and its price history is recorded on every refresh (automatic background checks via alarms, or manual).
-- **Dashboard** – collapsible cards with an animated price-history chart, a price ladder across stores, and stats such as drops, savings since tracking and potential savings elsewhere. Includes search and sort.
-- **Optional AI matching** – configure a provider in Settings for better "same product" matching. Only product titles are sent, and keys are stored locally. Without it, smart fuzzy matching is used.
-- **Private** – no accounts or servers; data lives in `chrome.storage.local`.
+## 🎬 Video Demo
 
-## Install locally
+[![Watch the Local Price Compare Demo on YouTube](docs/screenshots/demo-banner.png)](https://www.youtube.com/watch?v=qFu4Zt9FafM)
+
+> ▶️ **[Watch the full product walkthrough on YouTube](https://www.youtube.com/watch?v=qFu4Zt9FafM)**
+
+---
+
+## ✨ Features
+
+- **⚡ Live 10-Store Price Comparison** – On any product page (Amazon, Flipkart, Myntra, etc.), search the exact item simultaneously across **Amazon.in, Flipkart, Croma, Reliance Digital, Vijay Sales, JioMart, Poorvika, Tata CLiQ, Myntra, AJIO, and Snapdeal** with a best-price badge and instant savings summary.
+- **🏷️ MRP & Discount Authenticity Check** – Verifies listed `% off` claims against MRP and your tracked price history so inflated discounts stand out immediately.
+- **🔔 Plain-English Price Alerts** – Skip complicated forms; type natural rules like *"remind me anytime the price drops below 90k"* right in the side panel.
+- **📈 Price Tracker Dashboard & Buy/Wait Summary** – Collapsible product cards with dependency-free SVG price-history charts, cross-store comparison ladders, and a smart summary recommending whether to buy now or wait.
+- **🛡️ Impulse-Buy Cooling-Off Guard** – Flag tempting items for a **3d, 7d, 14d, or 30d** pause. Revisiting the product page early triggers a mindful full-page reminder before you splurge.
+- **🤖 Optional AI Matching** – Configure your own provider key in Settings for sharper cross-store product matching (only product titles are sent; keys stay local), or rely on built-in fuzzy matching out of the box.
+- **🔒 100% Local & Private** – Zero accounts, zero cloud sync, zero tracking servers. Everything lives in `chrome.storage.local`.
+
+---
+
+## 📸 Screenshots
+
+| **1. Live 10-Store Price Comparison** | **2. Natural-Language Price Alerts** |
+| :---: | :---: |
+| ![Live 10-Store Compare](docs/screenshots/01-live-compare.png) | ![Plain-English Price Alerts](docs/screenshots/02-price-alerts.png) |
+| *Automatically finds ₹2,800 savings on Flipkart right from an Amazon page.* | *Type `"remind me anytime the price drops below 90k"` to create an active alert.* |
+
+| **3. Price Tracker Dashboard & Buy/Wait Verdict** | **4. Cross-Store Comparison Ladder** |
+| :---: | :---: |
+| ![Smart Summary & Price History](docs/screenshots/04-smart-summary.png) | ![Store Comparison Ladder](docs/screenshots/03-dashboard-history.png) |
+| *Local price history chart + clear buy-or-wait summary.* | *Ranked store ladder highlighting the lowest price across retailers.* |
+
+| **5. Impulse-Buy Cooling-Off Timer** | **6. Full-Page Impulse Blocker** |
+| :---: | :---: |
+| ![Impulse Timer in Side Panel](docs/screenshots/05-impulse-timer.png) | ![Hold On Impulse Buy Modal](docs/screenshots/06-impulse-blocker.png) |
+| *Set a 3d, 7d, 14d, or 30d rethink window in one click.* | *Gentle full-page reminder pauses hasty checkouts when revisiting early.* |
+
+---
+
+## 🚀 Install Locally
 
 Requires Chrome 114 or newer. No Node.js or npm installation is needed to use the included build.
 
