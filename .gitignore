@@ -1,0 +1,8 @@
+node_modules/
+dist/
+key.pem
+*.pem
+*.crx
+.env
+.DS_Store
+*.log

@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Saved products</title><link rel="stylesheet" href="../styles/style.css"></head>
+<body class="page wide">
+  <div class="dash-head">
+    <div class="brand"><img class="logo-img" src="../icons/icon48.png" width="30" height="30" alt=""><h1>Price Tracker</h1></div>
+    <button id="refresh-all"></button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <input id="q" placeholder="Search saved products…">
+    <select id="sort">
+      <option value="recent">Recently saved</option>
+      <option value="drop">Biggest drop</option>
+      <option value="low">Lowest price</option>
+      <option value="high">Highest price</option>
+    </select>
+  </div>
+  <div id="list" class="grid-list"></div>
+  <script src="../lib/charts.js"></script>
+  <script src="dashboard.js"></script>
+</body></html>
