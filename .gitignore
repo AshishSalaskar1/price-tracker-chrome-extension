@@ -1,8 +1,8 @@
 node_modules/
-dist/
 key.pem
 *.pem
 *.crx
+!/dist/*.crx
 .env
 .DS_Store
 *.log

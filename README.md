@@ -10,14 +10,26 @@ A local-first Chrome extension that compares a product's price across Indian sho
 - **Optional AI matching** – configure a provider in Settings for better "same product" matching. Only product titles are sent, and keys are stored locally. Without it, smart fuzzy matching is used.
 - **Private** – no accounts or servers; data lives in `chrome.storage.local`.
 
-## Install (development)
+## Install locally
 
-1. Clone the repo and run `npm install`.
-2. Open `chrome://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the `src/` folder (or `dist/unpacked` after a build).
-4. Open a product page and click the extension icon to open the side panel.
+Requires Chrome 114 or newer. No Node.js or npm installation is needed to use the included build.
 
-Requires Chrome 114 or newer.
+1. Download this repository using **Code → Download ZIP** and extract it, or clone it:
+   ```bash
+   git clone https://github.com/AshishSalaskar1/price-tracker-chrome-extension.git
+   ```
+2. Open `chrome://extensions` in Chrome.
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the repository's `dist/unpacked/` folder (the folder containing `manifest.json`).
+5. Open a supported product page, such as Amazon or Flipkart, and click the extension icon to open the side panel. You can pin the extension from Chrome's Extensions menu for easier access.
+
+Keep the unpacked folder on your computer: Chrome loads the extension from that location. After downloading an updated build, replace the files in the same folder and click **Reload** on the extension's card at `chrome://extensions`.
+
+You can also extract `dist/price-compare-<version>.zip` into a permanent folder and load that folder using the same steps. Use **Load unpacked**, not the `.zip` or `.crx` file; Chrome may block direct installation of locally distributed `.crx` packages.
+
+### Development install
+
+To run directly from source, follow the steps above but select `src/` instead of `dist/unpacked/`. After editing source files, click **Reload** at `chrome://extensions` and refresh any open shopping pages. Run the build below to regenerate the distributable files.
 
 ## Build
 
@@ -26,7 +38,7 @@ npm install
 npm run build
 ```
 
-This produces, in `dist/`:
+This regenerates the included files in `dist/`:
 
 - `price-compare-<version>.zip`
 - `price-compare-<version>.crx`

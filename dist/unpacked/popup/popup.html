@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../styles/style.css"></head>
+<body class="popup">
+  <header>
+    <div class="brand"><img class="logo-img" src="../icons/icon48.png" width="22" height="22" alt="">Price Compare</div>
+    <span class="tools">
+      <button id="dash" class="icon-btn icon-only accent" title="Saved products &amp; tracker"></button>
+      <button id="settings" class="icon-btn icon-only" title="Settings"></button>
+    </span>
+  </header>
+  <div id="product"></div>
+  <div id="insights"></div>
+  <div class="row">
+    <button id="compare" class="primary" disabled>Compare prices</button>
+    <button id="save" disabled>Save</button>
+    <button id="impulse" class="impulse-btn" disabled>Impulse buy</button>
+  </div>
+  <div class="progress" id="progress"><i></i></div>
+  <div id="impulse-panel"></div>
+  <div id="alerts"></div>
+  <div id="status"></div>
+  <div id="summary"></div>
+  <div id="results"></div>
+  <div id="hist"></div>
+  <script src="../lib/charts.js"></script>
+  <script src="../lib/insights.js"></script>
+  <script src="../lib/insights-ui.js"></script>
+  <script src="../lib/theme.js"></script>
+  <script src="popup.js"></script>
+</body></html>
